@@ -1,6 +1,6 @@
-# dafny-tutorial
+# FetchSortJSON
 
-A minimal "Hello, World!" project for [Dafny](https://dafny.org), a
+FetchSortJSON is a small Dafny application for [Dafny](https://dafny.org), a
 verification-aware programming language. On top of compiling and running your
 code, Dafny lets you write specifications (preconditions, postconditions,
 invariants) and *mechanically proves* that your implementation satisfies them.
@@ -22,7 +22,7 @@ Pass the `https://` URL as the first command-line argument. On .NET, also pass
 the hand-written extern implementation with `--input`:
 
 ```sh
-dafny run --standard-libraries Hello.dfy --input HttpExterns.cs \
+dafny run --standard-libraries FetchSortJSON.dfy --input HttpExterns.cs \
   https://jsonplaceholder.typicode.com/todos/1
 ```
 
@@ -53,7 +53,7 @@ standard library's `Std.JSON` module.
 
 ## HTTPS API and target-language externs
 
-`Hello.dfy` defines a small shared API:
+`FetchSortJSON.dfy` defines a small shared API:
 
 ```dafny
 module Http {
@@ -82,7 +82,7 @@ build separately:
 - .NET: `dafny run ... --input HttpExterns.cs`, or
   `dafny build ... HttpExterns.cs`.
 - Python: `dafny build ... HttpExterns.py`, which copies it into the generated
-  `Hello-py/` package.
+  `FetchSortJSON-py/` package.
 
 ## How it works
 
@@ -112,9 +112,9 @@ useful commands:
 
 | Command | What it does |
 | --- | --- |
-| `dafny verify --standard-libraries Hello.dfy` | Prove the code correct only (no execution, no files written) |
-| `dafny run --standard-libraries Hello.dfy --input HttpExterns.cs <url>` | Verify, then run |
-| `dafny build --standard-libraries Hello.dfy HttpExterns.cs` | Verify, then compile to a .NET executable (`./Hello`) |
+| `dafny verify --standard-libraries FetchSortJSON.dfy` | Prove the code correct only (no execution, no files written) |
+| `dafny run --standard-libraries FetchSortJSON.dfy --input HttpExterns.cs <url>` | Verify, then run |
+| `dafny build --standard-libraries FetchSortJSON.dfy HttpExterns.cs` | Verify, then compile to a .NET executable (`./FetchSortJSON`) |
 
 `dafny verify` does not need the extern implementation because verification
 never executes it.
@@ -130,39 +130,41 @@ Dafny can also translate your program to Python. Verify and build with the `py`
 target (`-t` is short for `--target`), passing `HttpExterns.py` as an input:
 
 ```sh
-dafny build --standard-libraries -t py Hello.dfy HttpExterns.py
+dafny build --standard-libraries -t py FetchSortJSON.dfy HttpExterns.py
 ```
 
-This writes a Python package to `Hello-py/` — a `__main__.py` entry point, the
-translated modules, the bundled `_dafny` runtime, and a copy of
+This writes a Python package to `FetchSortJSON-py/` — a `__main__.py` entry
+point, the translated modules, the bundled `_dafny` runtime, and a copy of
 `HttpExterns.py`. Run it with Python 3, passing a URL:
 
 ```sh
-python3 Hello-py https://jsonplaceholder.typicode.com/todos/1
+python3 FetchSortJSON-py https://jsonplaceholder.typicode.com/todos/1
 ```
 
 Build and run can also be combined:
 
 ```sh
-dafny run --standard-libraries -t py Hello.dfy --input HttpExterns.py \
+dafny run --standard-libraries -t py FetchSortJSON.dfy --input HttpExterns.py \
   https://jsonplaceholder.typicode.com/todos/1
 ```
 
-Compiling to Python requires Python 3 on your `PATH`. The generated `Hello-py/`
-directory and its bytecode caches (`__pycache__/`, `*.pyc`) are gitignored.
+Compiling to Python requires Python 3 on your `PATH`. The generated
+`FetchSortJSON-py/` directory and its bytecode caches (`__pycache__/`, `*.pyc`)
+are gitignored.
 
 ## Build artifacts
 
-`dafny run` and `dafny build` emit generated files next to the source (`Hello`,
-`Hello.dll`, `Hello.cs`, `obj/`, …). They are covered by `.gitignore`, so they
-never end up in version control. The hand-written `HttpExterns.cs` is explicitly
-unignored so it stays in the repository.
+`dafny run` and `dafny build` emit generated files next to the source
+(`FetchSortJSON`, `FetchSortJSON.dll`, `FetchSortJSON.cs`, `obj/`, …). They are
+covered by `.gitignore`, so they never end up in version control. The
+hand-written `HttpExterns.cs` is explicitly unignored so it stays in the
+repository.
 
 ## Layout
 
 ```text
 .
-├── Hello.dfy        # shared JSON/HTTPS logic; sorts object keys and pretty-prints
+├── FetchSortJSON.dfy  # shared JSON/HTTPS logic; sorts object keys and pretty-prints
 ├── HttpExterns.cs   # .NET HttpClient implementation of the HTTPS extern
 ├── HttpExterns.py   # Python urllib.request implementation of the HTTPS extern
 ├── README.md

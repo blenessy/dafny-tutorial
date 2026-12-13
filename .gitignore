@@ -18,8 +18,8 @@ bin/
 # Hand-written C# extern implementation (not generated)
 !HttpExterns.cs
 
-# The compiled executable, named after the build output (e.g. "Hello")
-/Hello
+# The compiled executable, named after the build output (e.g. "FetchSortJSON")
+/FetchSortJSON
 
 # Python translation emitted by `dafny build -t py`
 *-py/

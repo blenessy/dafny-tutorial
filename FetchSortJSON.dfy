@@ -1,6 +1,7 @@
-// Hello.dfy — downloads a JSON document from an `https://` URL, parses it
-// with the Dafny standard library's `Std.JSON` module, and pretty-prints the
-// resulting value with every object's keys sorted alphabetically.
+// FetchSortJSON.dfy — downloads a JSON document from an `https://` URL,
+// parses it with the Dafny standard library's `Std.JSON` module, and
+// pretty-prints the resulting value with every object's keys sorted
+// alphabetically.
 //
 // `Main` can take a single `seq<string>` parameter to receive the command-line
 // arguments. As with C's `argv`, args[0] holds the program name, so the first
@@ -14,11 +15,11 @@
 //   * `HttpExterns.cs` uses .NET's `System.Net.Http.HttpClient`
 //   * `HttpExterns.py` uses Python's `urllib.request`
 //
-//   dafny run --standard-libraries Hello.dfy --input HttpExterns.cs https://example.com/data.json
+//   dafny run --standard-libraries FetchSortJSON.dfy --input HttpExterns.cs https://example.com/data.json
 //
 // For Python, pass `HttpExterns.py` to the build:
-//   dafny build --standard-libraries -t py Hello.dfy HttpExterns.py
-//   python3 Hello-py https://example.com/data.json
+//   dafny build --standard-libraries -t py FetchSortJSON.dfy HttpExterns.py
+//   python3 FetchSortJSON-py https://example.com/data.json
 
 import Std.Strings
 import opened Std.BoundedInts
