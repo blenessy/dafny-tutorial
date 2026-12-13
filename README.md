@@ -11,19 +11,52 @@ the keys of every object sorted alphabetically.
 
 ## Requirements
 
-- Dafny 4.11+ on your `PATH` — check with `dafny --version`.
+- [Nix](https://nixos.org/) with flakes enabled. The included `flake.nix` pins
+  Dafny, so no separate Dafny installation is needed.
+- Python 3 on your `PATH` for the Python target. Python is not provided by the
+  flake.
 - For `https://` input, working network access and CA certificates trusted by
   the platform.
-- Python 3 on your `PATH` for the Python target.
+
+## Development environment
+
+The flake provides Dafny (and a Nix formatter). Enter the development shell:
+
+```sh
+nix develop
+```
+
+This puts the flake's `dafny` on your `PATH`; check it with:
+
+```sh
+dafny --version
+```
+
+All `dafny` commands below are run inside this shell. To run a single command
+without entering the shell first, prefix it with `nix develop --command`, for
+example:
+
+```sh
+nix develop --command dafny --version
+```
 
 ## Usage
 
-Pass the `https://` URL as the first command-line argument. On .NET, also pass
-the hand-written extern implementation with `--input`:
+Inside `nix develop`, build the Python package, passing `HttpExterns.py` as an
+input:
 
 ```sh
-dafny run --standard-libraries FetchSortJSON.dfy --input HttpExterns.cs \
-  https://jsonplaceholder.typicode.com/todos/1
+dafny build --standard-libraries -t py FetchSortJSON.dfy HttpExterns.py
+```
+
+This writes a Python package to `FetchSortJSON-py/` — a `__main__.py` entry
+point, the translated modules, the bundled `_dafny` runtime, and a copy of
+`HttpExterns.py`.
+
+Run the package with Python 3, passing an `https://` URL:
+
+```sh
+python3 FetchSortJSON-py https://jsonplaceholder.typicode.com/todos/1
 ```
 
 ```text
@@ -33,6 +66,13 @@ dafny run --standard-libraries FetchSortJSON.dfy --input HttpExterns.cs \
   "title": "delectus aut autem",
   "userId": 1
 }
+```
+
+Build and run can also be combined:
+
+```sh
+dafny run --standard-libraries -t py FetchSortJSON.dfy --input HttpExterns.py \
+  https://jsonplaceholder.typicode.com/todos/1
 ```
 
 The argument must be an `https://` URL; anything else prints
@@ -51,7 +91,7 @@ failed download prints `Error downloading URL: ...`; and invalid JSON prints
 The `--standard-libraries` option is required because the program uses the
 standard library's `Std.JSON` module.
 
-## HTTPS API and target-language externs
+## HTTPS API and Python extern
 
 `FetchSortJSON.dfy` defines a small shared API:
 
@@ -67,22 +107,13 @@ module {:extern} HttpExterns {
 ```
 
 `Http.Get` is the high-level API used by `Main`; it wraps the raw extern result
-in a standard-library `Result`. The extern is implemented twice, once per
-target:
+in a standard-library `Result`. The extern is implemented in `HttpExterns.py`
+using Python's high-level `urllib.request`, with a 30-second timeout and normal
+TLS certificate validation.
 
-- `HttpExterns.cs` — .NET's high-level `System.Net.Http.HttpClient`, with a
-  30-second timeout.
-- `HttpExterns.py` — Python's high-level `urllib.request`, with a 30-second
-  timeout.
-
-Both implementations accept only `https://` URLs and rely on the platform's
-normal TLS certificate validation. The extern implementation is passed to the
-build separately:
-
-- .NET: `dafny run ... --input HttpExterns.cs`, or
-  `dafny build ... HttpExterns.cs`.
-- Python: `dafny build ... HttpExterns.py`, which copies it into the generated
-  `FetchSortJSON-py/` package.
+The implementation accepts only `https://` URLs. Pass it to the build with
+`--input HttpExterns.py` for `dafny run`, or as a positional input for
+`dafny build`, which copies it into `FetchSortJSON-py/`.
 
 ## How it works
 
@@ -113,8 +144,8 @@ useful commands:
 | Command | What it does |
 | --- | --- |
 | `dafny verify --standard-libraries FetchSortJSON.dfy` | Prove the code correct only (no execution, no files written) |
-| `dafny run --standard-libraries FetchSortJSON.dfy --input HttpExterns.cs <url>` | Verify, then run |
-| `dafny build --standard-libraries FetchSortJSON.dfy HttpExterns.cs` | Verify, then compile to a .NET executable (`./FetchSortJSON`) |
+| `dafny run --standard-libraries -t py FetchSortJSON.dfy --input HttpExterns.py <url>` | Verify, then build and run with Python |
+| `dafny build --standard-libraries -t py FetchSortJSON.dfy HttpExterns.py` | Verify, then write `FetchSortJSON-py/` |
 
 `dafny verify` does not need the extern implementation because verification
 never executes it.
@@ -124,40 +155,11 @@ never executes it.
 > `--standard-libraries` adds no extra verification burden. Add your own
 > preconditions / postconditions and Dafny will prove properties of your code.
 
-## Compiling to Python
-
-Dafny can also translate your program to Python. Verify and build with the `py`
-target (`-t` is short for `--target`), passing `HttpExterns.py` as an input:
-
-```sh
-dafny build --standard-libraries -t py FetchSortJSON.dfy HttpExterns.py
-```
-
-This writes a Python package to `FetchSortJSON-py/` — a `__main__.py` entry
-point, the translated modules, the bundled `_dafny` runtime, and a copy of
-`HttpExterns.py`. Run it with Python 3, passing a URL:
-
-```sh
-python3 FetchSortJSON-py https://jsonplaceholder.typicode.com/todos/1
-```
-
-Build and run can also be combined:
-
-```sh
-dafny run --standard-libraries -t py FetchSortJSON.dfy --input HttpExterns.py \
-  https://jsonplaceholder.typicode.com/todos/1
-```
-
-Compiling to Python requires Python 3 on your `PATH`. The generated
-`FetchSortJSON-py/` directory and its bytecode caches (`__pycache__/`, `*.pyc`)
-are gitignored.
-
 ## Build artifacts
 
-`dafny run` and `dafny build` emit generated files next to the source
-(`FetchSortJSON`, `FetchSortJSON.dll`, `FetchSortJSON.cs`, `obj/`, …). They are
-covered by `.gitignore`, so they never end up in version control. The
-hand-written `HttpExterns.cs` is explicitly unignored so it stays in the
+`dafny build -t py` writes the generated package to `FetchSortJSON-py/`. The
+directory and its bytecode caches (`__pycache__/`, `*.pyc`) are covered by
+`.gitignore`. The hand-written `HttpExterns.py` is source and stays in the
 repository.
 
 ## Layout
@@ -165,10 +167,9 @@ repository.
 ```text
 .
 ├── FetchSortJSON.dfy  # shared JSON/HTTPS logic; sorts object keys and pretty-prints
-├── HttpExterns.cs   # .NET HttpClient implementation of the HTTPS extern
-├── HttpExterns.py   # Python urllib.request implementation of the HTTPS extern
+├── HttpExterns.py     # Python urllib.request implementation of the HTTPS extern
 ├── README.md
-├── flake.nix        # Nix dev shell (Dafny)
+├── flake.nix          # Nix dev shell (Dafny)
 ├── flake.lock
 └── .gitignore
 ```
@@ -179,5 +180,4 @@ repository.
 - Source & documentation: <https://github.com/dafny-lang/dafny>
 - Standard libraries: <https://github.com/dafny-lang/dafny/blob/master/Source/DafnyStandardLibraries/README.md>
 - JSON library: <https://github.com/dafny-lang/dafny/blob/master/Source/DafnyStandardLibraries/src/Std/JSON/JSON.md>
-- C# externs: <https://github.com/dafny-lang/dafny/blob/master/docs/DafnyRef/integration-cs/IntegrationCS.md>
 - Python integration: <https://github.com/dafny-lang/dafny/blob/master/docs/DafnyRef/integration-py/IntegrationPython.md>
