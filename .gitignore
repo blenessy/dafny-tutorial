@@ -8,9 +8,15 @@ bin/
 *.deps.json
 *.runtimeconfig.json
 
+# Dafny translation records
+*.dtr
+
 # C# translation emitted by Dafny
 *.cs
 *.csproj
+
+# Hand-written C# extern implementation (not generated)
+!HttpExterns.cs
 
 # The compiled executable, named after the build output (e.g. "Hello")
 /Hello

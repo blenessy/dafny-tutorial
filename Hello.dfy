@@ -1,22 +1,25 @@
-// Hello.dfy — reads a JSON file whose path is passed as a command-line
-// argument, parses it with the Dafny standard library's `Std.JSON` module, and
-// pretty-prints the resulting value with every object's keys sorted
-// alphabetically.
+// Hello.dfy — downloads a JSON document from an `https://` URL, parses it
+// with the Dafny standard library's `Std.JSON` module, and pretty-prints the
+// resulting value with every object's keys sorted alphabetically.
 //
 // `Main` can take a single `seq<string>` parameter to receive the command-line
 // arguments. As with C's `argv`, args[0] holds the program name, so the first
 // argument you supply on the command line is args[1].
 //
-// This program uses the Dafny standard library's `Std.FileIO` and `Std.JSON`
-// modules. `Std.FileIO` is implemented via target-language utilities, so the
-// `--standard-libraries` option is required and file I/O is available for the
-// C#, Java, JavaScript, Go and Python backends.
+// This program uses the Dafny standard library's `Std.JSON` module, so the
+// `--standard-libraries` option is required.
 //
-//   dafny run --standard-libraries Hello.dfy data.json   prints a
-//                                                        pretty-printed copy
-//                                                        of the file
+// HTTPS downloads go through the shared `Http.Get` API below, which is backed
+// by target-language externs:
+//   * `HttpExterns.cs` uses .NET's `System.Net.Http.HttpClient`
+//   * `HttpExterns.py` uses Python's `urllib.request`
+//
+//   dafny run --standard-libraries Hello.dfy --input HttpExterns.cs https://example.com/data.json
+//
+// For Python, pass `HttpExterns.py` to the build:
+//   dafny build --standard-libraries -t py Hello.dfy HttpExterns.py
+//   python3 Hello-py https://example.com/data.json
 
-import Std.FileIO
 import Std.Strings
 import opened Std.BoundedInts
 import API = Std.JSON.API
@@ -24,32 +27,69 @@ import opened Std.JSON.Values
 import opened Std.Wrappers
 import opened Std.Unicode.UnicodeStringsWithUnicodeChar
 
+// High-level, target-independent HTTPS API used by `Main`.
+module Http {
+  import opened Std.Wrappers
+  import HttpExterns
+
+  // Download the body of `url` as text. Only `https://` URLs are accepted by
+  // the target-language implementations.
+  method Get(url: string) returns (r: Result<string, string>) {
+    var isError, body, errorMsg := HttpExterns.Fetch(url);
+    return if isError then Failure(errorMsg) else Success(body);
+  }
+}
+
+// Implemented by `HttpExterns.cs` for .NET and `HttpExterns.py` for Python.
+// Returning simple values (rather than a `Result`) keeps the target-language
+// interface independent of Dafny's standard-library datatypes.
+module {:extern} HttpExterns {
+  method {:extern} Fetch(url: string)
+    returns (isError: bool, body: string, errorMsg: string)
+}
+
+// True for strings beginning with `https://`.
+predicate IsHttpsUrl(s: string) {
+  |s| >= 8 && s[..8] == "https://"
+}
+
 method Main(args: seq<string>) {
   if |args| < 2 {
-    print "Please pass a JSON file path as an argument.\n";
+    print "Please pass an https:// URL as an argument.\n";
     return;
   }
 
-  var file := FileIO.ReadBytesFromFile(args[1]);
-  if file.Failure? {
-    print "Error reading file: ", file.error, "\n";
-  } else {
-    // FileIO returns `seq<bv8>`; JSON works with the standard library's
-    // `byte`, which is `uint8`.
-    var bytes := seq(|file.value|, i requires 0 <= i < |file.value| => file.value[i] as byte);
+  var source := args[1];
+  if !IsHttpsUrl(source) {
+    print "Only https:// URLs are supported.\n";
+    return;
+  }
 
-    var parsed := API.Deserialize(bytes);
-    if parsed.Failure? {
-      print "Error parsing JSON: ", parsed.error.ToString(), "\n";
+  var response := Http.Get(source);
+  if response.Failure? {
+    print "Error downloading URL: ", response.error, "\n";
+  } else {
+    var encoded := ToUTF8Checked(response.value);
+    if encoded.None? {
+      print "Error: the downloaded response is not valid UTF-8.\n";
     } else {
-      // A successfully parsed document cannot nest deeper than the number of
-      // bytes it occupies, so the byte count is a safe recursion budget.
-      var rendered := Pretty(parsed.value, 0, |bytes| + 1);
-      if rendered.Failure? {
-        print "Error rendering JSON: ", rendered.error, "\n";
-      } else {
-        print rendered.value, "\n";
-      }
+      RenderJson(encoded.value);
+    }
+  }
+}
+
+method RenderJson(bytes: seq<byte>) {
+  var parsed := API.Deserialize(bytes);
+  if parsed.Failure? {
+    print "Error parsing JSON: ", parsed.error.ToString(), "\n";
+  } else {
+    // A successfully parsed document cannot nest deeper than the number of
+    // bytes it occupies, so the byte count is a safe recursion budget.
+    var rendered := Pretty(parsed.value, 0, |bytes| + 1);
+    if rendered.Failure? {
+      print "Error rendering JSON: ", rendered.error, "\n";
+    } else {
+      print rendered.value, "\n";
     }
   }
 }
@@ -60,7 +100,7 @@ method Main(args: seq<string>) {
 // Dafny's termination checker does not accept recursion from a datatype into
 // the elements of a sequence stored in that datatype, so the recursion is
 // bounded by an explicit `fuel` argument: each level of nesting consumes one
-// unit. `Main` supplies the file's byte count, which is always enough.
+// unit. `Main` supplies the input's byte count, which is always enough.
 method Pretty(v: JSON, depth: nat, fuel: nat) returns (r: Result<string, string>)
   decreases fuel
 {
