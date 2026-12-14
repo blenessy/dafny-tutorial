@@ -273,7 +273,7 @@ method InsertByKey(kv: (string, JSON), s: seq<(string, JSON)>)
   ensures SortedByKey(r)
   ensures |r| == |s| + 1
   ensures multiset(r) == multiset(s) + multiset{kv}
-  ensures |s| == 0 || (r[0] == kv || r[0] == s[0])
+  ensures r[0] == kv || (|s| > 0 && r[0] == s[0])
   decreases |s|
 {
   if s == [] {
