@@ -1,6 +1,6 @@
-# FetchSortJSON
+# Impl
 
-FetchSortJSON is a small Dafny application for [Dafny](https://dafny.org), a
+Impl is a small Dafny application for [Dafny](https://dafny.org), a
 verification-aware programming language. On top of compiling and running your
 code, Dafny lets you write specifications (preconditions, postconditions,
 invariants) and *mechanically proves* that your implementation satisfies them.
@@ -46,17 +46,17 @@ Inside `nix develop`, build the Python package, passing `HttpExterns.py` as an
 input:
 
 ```sh
-dafny build --standard-libraries -t py FetchSortJSON.dfy HttpExterns.py
+dafny build --standard-libraries --verify-included-files -t py Impl.dfy HttpExterns.py
 ```
 
-This writes a Python package to `FetchSortJSON-py/` — a `__main__.py` entry
+This writes a Python package to `Impl-py/` — a `__main__.py` entry
 point, the translated modules, the bundled `_dafny` runtime, and a copy of
 `HttpExterns.py`.
 
 Run the package with Python 3, passing an `https://` URL:
 
 ```sh
-python3 FetchSortJSON-py https://jsonplaceholder.typicode.com/todos/1
+python3 Impl-py https://jsonplaceholder.typicode.com/todos/1
 ```
 
 ```text
@@ -71,7 +71,7 @@ python3 FetchSortJSON-py https://jsonplaceholder.typicode.com/todos/1
 Build and run can also be combined:
 
 ```sh
-dafny run --standard-libraries -t py FetchSortJSON.dfy --input HttpExterns.py \
+dafny run --standard-libraries --verify-included-files -t py Impl.dfy --input HttpExterns.py \
   https://jsonplaceholder.typicode.com/todos/1
 ```
 
@@ -89,11 +89,12 @@ failed download prints `Error downloading URL: ...`; and invalid JSON prints
 `Error parsing JSON: ...` followed by the library's diagnostic.
 
 The `--standard-libraries` option is required because the program uses the
-standard library's `Std.JSON` module.
+standard library's `Std.JSON` module. `--verify-included-files` ensures that
+the specifications and lemmas in the included `Spec.dfy` are verified too.
 
 ## HTTPS API and Python extern
 
-`FetchSortJSON.dfy` defines a small shared API:
+`Impl.dfy` defines a small shared API:
 
 ```dafny
 module Http {
@@ -113,7 +114,7 @@ TLS certificate validation.
 
 The implementation accepts only `https://` URLs. Pass it to the build with
 `--input HttpExterns.py` for `dafny run`, or as a positional input for
-`dafny build`, which copies it into `FetchSortJSON-py/`.
+`dafny build`, which copies it into `Impl-py/`.
 
 ## How it works
 
@@ -122,11 +123,13 @@ The implementation accepts only `https://` URLs. Pass it to the build with
    into `Std.JSON.Values.JSON`, an abstract syntax tree of objects, arrays,
    strings, numbers, booleans and nulls.
 3. `SortByKey` sorts each object's key-value pairs by key before they are
-   rendered. Its contract proves the two properties that make a sort correct:
-   the result is sorted (`SortedByKey(r)`) and it is a permutation of the input
-   (`multiset(r) == multiset(s)`). Comparisons use `StringLe`, a lexicographic
-   string order that is itself proved reflexive, antisymmetric, transitive and
-   total.
+   rendered. Its contract (in `Spec.dfy`) proves the two properties that make
+   a sort correct: the result is sorted (`SortedByKey(r)`) and it is a
+   permutation of the input (`multiset(r) == multiset(s)`). Comparisons use
+   `StringLe`, a lexicographic string order that is itself proved reflexive,
+   antisymmetric, transitive and total. The formal specifications, predicates,
+   functions and proof lemmas live in `Spec.dfy`; `Impl.dfy`
+   contains the implementation and refines the abstract `Specs` module.
 4. `Pretty` walks that tree and renders it with indentation. Strings are
    escaped by asking `API.Serialize` to serialize the string, and numbers are
    rendered from the library's `Decimal(n, e10)` representation of the value
@@ -143,21 +146,21 @@ useful commands:
 
 | Command | What it does |
 | --- | --- |
-| `dafny verify --standard-libraries FetchSortJSON.dfy` | Prove the code correct only (no execution, no files written) |
-| `dafny run --standard-libraries -t py FetchSortJSON.dfy --input HttpExterns.py <url>` | Verify, then build and run with Python |
-| `dafny build --standard-libraries -t py FetchSortJSON.dfy HttpExterns.py` | Verify, then write `FetchSortJSON-py/` |
+| `dafny verify --standard-libraries --verify-included-files Impl.dfy` | Prove the code and specs correct only (no execution, no files written) |
+| `dafny run --standard-libraries --verify-included-files -t py Impl.dfy --input HttpExterns.py <url>` | Verify, then build and run with Python |
+| `dafny build --standard-libraries --verify-included-files -t py Impl.dfy HttpExterns.py` | Verify, then write `Impl-py/` |
 
 `dafny verify` does not need the extern implementation because verification
 never executes it.
 
-> **Note:** Dafny verifies as well as runs. It reported `20 verified, 0 errors`
+> **Note:** Dafny verifies as well as runs. It reported `21 verified, 0 errors`
 > here. The standard libraries are verified ahead of time, so using
 > `--standard-libraries` adds no extra verification burden. Add your own
 > preconditions / postconditions and Dafny will prove properties of your code.
 
 ## Build artifacts
 
-`dafny build -t py` writes the generated package to `FetchSortJSON-py/`. The
+`dafny build -t py` writes the generated package to `Impl-py/`. The
 directory and its bytecode caches (`__pycache__/`, `*.pyc`) are covered by
 `.gitignore`. The hand-written `HttpExterns.py` is source and stays in the
 repository.
@@ -166,7 +169,8 @@ repository.
 
 ```text
 .
-├── FetchSortJSON.dfy  # shared JSON/HTTPS logic; sorts object keys and pretty-prints
+├── Impl.dfy  # implementation: shared JSON/HTTPS logic, sorting and rendering
+├── Spec.dfy          # formal specifications and proof lemmas for Impl.dfy
 ├── HttpExterns.py     # Python urllib.request implementation of the HTTPS extern
 ├── README.md
 ├── flake.nix          # Nix dev shell (Dafny)

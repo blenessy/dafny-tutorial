@@ -18,10 +18,14 @@ bin/
 # Hand-written C# extern implementation (not generated)
 !HttpExterns.cs
 
-# The compiled executable, named after the build output (e.g. "FetchSortJSON")
-/FetchSortJSON
+# The compiled executable, named after the build output (e.g. "Impl")
+/Impl
 
 # Python translation emitted by `dafny build -t py`
 *-py/
 __pycache__/
 *.pyc
+
+# Dafny log outputs
+*.smt2*
+*.bpl
