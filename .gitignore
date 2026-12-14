@@ -29,3 +29,4 @@ __pycache__/
 # Dafny log outputs
 *.smt2*
 *.bpl
+TestResults/

@@ -92,6 +92,46 @@ The `--standard-libraries` option is required because the program uses the
 standard library's `Std.JSON` module. `--verify-included-files` ensures that
 the specifications and lemmas in the included `Spec.dfy` are verified too.
 
+## Formal Verification
+
+Dafny verifies the program with an SMT solver: the preconditions,
+postconditions and invariants written in `Impl.dfy` and `Spec.dfy` are turned
+into proof obligations, and the solver is asked to discharge each one. The
+`--isolate-assertions` flag checks every assertion on its own (so one failure
+does not mask another), and `--log-format csv` makes Dafny write a per-assertion
+report for the whole run. `--allow-warnings:false` makes warnings (for
+instance an unproved item) fail the run instead of being printed and ignored.
+
+Run the full verification, writing assertion results to `TestResults/*.csv`:
+
+```sh
+dafny verify --standard-libraries --verify-included-files --isolate-assertions \
+  --log-format csv --allow-warnings:false Impl.dfy
+```
+
+`dafny run` and `dafny build` verify too, but the command above is the one to
+use when you want the assertion-level report.
+
+Copy `TestResults/Impl.csv` to `assertions.csv` only when you intend to
+*update* the baseline of expected assertions, for example after adding new
+proofs on purpose. Otherwise leave it alone.
+
+### Anti-Cheat
+
+The correctness properties are not fixed by the code under test: most of them
+live in `Spec.dfy`, so an implementation could "pass" by simply weakening the
+specification — dropping a postcondition, softening a predicate such as
+`SortedByKey`, or deleting a lemma's contract so the obligations become trivial.
+Weakening a property, or removing it, is not a fix.
+
+To rule this out, compare your run against the unmodified `assertions.csv`
+that is checked in with the repository: the *same set of assertions* must be
+verified (same names, same count, and none of them missing). Re-run with
+`--log-format csv`, then diff the generated report against `assertions.csv`.
+A proof that passes but covers fewer assertions than the baseline is a
+regression, not progress. `git diff Spec.dfy` is a quick way to see whether any
+specification was touched at all.
+
 ## HTTPS API and Python extern
 
 `Impl.dfy` defines a small shared API:
